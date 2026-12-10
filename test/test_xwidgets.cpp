@@ -6,8 +6,13 @@
  * The full license is in the file LICENSE, distributed with this software. *
  ****************************************************************************/
 
+#include <cstddef>
 #include <iostream>
 #include <sstream>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include <doctest/doctest.h>
 
@@ -135,6 +140,53 @@ namespace xw
             CHECK_THROWS_AS(n.max = n.min() - 1., std::runtime_error);
         }
 
+        TEST_CASE("number_bounded_initialize")
+        {
+            auto n = number_bounded<double>::initialize().finalize();
+            n.max = 10.;
+            CHECK_EQ(n.max(), 10.);
+            n.value = n.max() + 1.;
+            CHECK_EQ(n.max(), n.value());
+            n.value = n.min() - 1.;
+            CHECK_EQ(n.min(), n.value());
+            CHECK_THROWS_AS(n.min = n.max() + 1., std::runtime_error);
+            CHECK_THROWS_AS(n.max = n.min() - 1., std::runtime_error);
+        }
+
+        TEST_CASE("number_bounded_copy_and_move")
+        {
+            number_bounded<double> n;
+            n.max = 10.;
+
+            auto check_validators = [](number_bounded<double>& w)
+            {
+                w.value = w.max() + 1.;
+                CHECK_EQ(w.max(), w.value());
+                w.value = w.min() - 1.;
+                CHECK_EQ(w.min(), w.value());
+                CHECK_THROWS_AS(w.min = w.max() + 1., std::runtime_error);
+                CHECK_THROWS_AS(w.max = w.min() - 1., std::runtime_error);
+            };
+
+            number_bounded<double> n_copy(n);
+            check_validators(n_copy);
+
+            number_bounded<double> n_move(std::move(n));
+            check_validators(n_move);
+
+            number_bounded<double> n_copy_assign;
+            n_copy_assign = n_copy;
+            check_validators(n_copy_assign);
+
+            auto& self_copy_ref = n_copy_assign;
+            n_copy_assign = self_copy_ref;
+            check_validators(n_copy_assign);
+
+            number_bounded<double> n_move_assign;
+            n_move_assign = std::move(n_move);
+            check_validators(n_move_assign);
+        }
+
         TEST_CASE("password")
         {
             password p;
@@ -216,6 +268,40 @@ namespace xw
             CHECK_EQ("Another slider", slider1.description());
             CHECK_EQ(-1.0, slider1.min());
             CHECK_EQ(1.0, slider1.max());
+
+            auto slider2 = slider<double>::initialize().finalize();
+            slider2.max = 10.0;
+            slider2.value = 20.0;
+            CHECK_EQ(10.0, slider2.value());
+            CHECK_THROWS_AS(slider2.orientation = "invalid", std::runtime_error);
+            CHECK_THROWS_AS(slider2.behavior = "invalid", std::runtime_error);
+
+            auto gen = slider<double>::initialize();
+            const slider<double>* observed_owner = nullptr;
+            double observed_value = 0.0;
+            gen.observe<slider<double>>(
+                gen.value.name(),
+                [&](slider<double>& w)
+                {
+                    observed_owner = &w;
+                    observed_value = w.value();
+                }
+            );
+            gen.validate<slider<double>, double>(
+                gen.value.name(),
+                [](slider<double>&, double& proposal)
+                {
+                    if (proposal > 50.0)
+                    {
+                        throw std::runtime_error("value exceeds custom limit");
+                    }
+                }
+            );
+            auto slider3 = std::move(gen).finalize();
+            slider3.value = 42.0;
+            CHECK_EQ(&slider3, observed_owner);
+            CHECK_EQ(42.0, observed_value);
+            CHECK_THROWS_AS(slider3.value = 60.0, std::runtime_error);
         }
 
         TEST_CASE("slider_change_val_print")
@@ -282,6 +368,18 @@ namespace xw
             CHECK_EQ("Banana", dd.value());
         }
 
+        TEST_CASE("dropdown_initialize")
+        {
+            auto dd = dropdown::initialize(std::vector<std::string>({"Banana", "Apple", "Orange"}), "Apple")
+                          .finalize();
+            CHECK_EQ("Apple", dd.value());
+            CHECK_THROWS_AS(dd.value = "Pear", std::runtime_error);
+            dd.value = "Orange";
+            CHECK_EQ(2u, dd.index());
+            dd.index = 0u;
+            CHECK_EQ("Banana", dd.value());
+        }
+
         TEST_CASE("radiobuttons")
         {
             radiobuttons rb(std::vector<std::string>({"foo", "bar"}), "foo");
@@ -306,6 +404,17 @@ namespace xw
             CHECK_EQ(std::vector<std::string>{}, mul_sel.value());
             mul_sel.value = std::vector<std::string>({"foo", "bar"});
             CHECK_EQ(std::vector<std::string>({"foo", "bar"}), mul_sel.value());
+        }
+
+        TEST_CASE("select_multiple_initialize")
+        {
+            auto mul_sel = select_multiple::initialize(std::vector<std::string>({"foo", "bar", "baz"})).finalize();
+            CHECK_EQ(std::vector<std::string>{}, mul_sel.value());
+            CHECK_THROWS_AS(mul_sel.value = std::vector<std::string>({"invalid"}), std::runtime_error);
+            mul_sel.value = std::vector<std::string>({"foo", "baz"});
+            CHECK_EQ(std::vector<std::size_t>({0u, 2u}), mul_sel.index());
+            mul_sel.index = std::vector<std::size_t>({1u});
+            CHECK_EQ(std::vector<std::string>({"bar"}), mul_sel.value());
         }
 
         TEST_CASE("select_slider")

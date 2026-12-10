@@ -99,6 +99,7 @@ namespace xw
     template <template <class> class B, class... P>
     inline xmaterialize<B, P...>::xmaterialize(const xmaterialize& rhs)
         : base_type(rhs)
+        , m_generator(false)
     {
         this->open();
     }
@@ -106,12 +107,16 @@ namespace xw
     template <template <class> class B, class... P>
     inline xmaterialize<B, P...>& xmaterialize<B, P...>::operator=(const xmaterialize& rhs)
     {
-        if (!m_generator)
+        if (this != &rhs)
         {
-            this->close();
+            if (!m_generator)
+            {
+                this->close();
+            }
+            base_type::operator=(rhs);
+            m_generator = false;
+            this->open();
         }
-        base_type::operator=(rhs);
-        this->open();
         return *this;
     }
 
