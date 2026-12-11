@@ -7,7 +7,7 @@ dependencies:
 - cxx-compiler
 - ninja
   # Host dependencies
-- xeus>=6,<7
+- xeus>=7,<8
 - xproperty=0.13.1
 - nlohmann_json=3.12.0
   # Test dependencies
