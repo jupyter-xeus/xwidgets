@@ -99,9 +99,14 @@ namespace xw
     template <template <class> class B, class... P>
     inline xmaterialize<B, P...>::xmaterialize(const xmaterialize& rhs)
         : base_type(rhs)
-        , m_generator(false)
+        , m_generator(rhs.m_generator)
     {
-        this->open();
+        // A copy of a generator is still a generator: its comm is opened
+        // when finalize() is called, not at copy time.
+        if (!m_generator)
+        {
+            this->open();
+        }
     }
 
     template <template <class> class B, class... P>
@@ -114,8 +119,11 @@ namespace xw
                 this->close();
             }
             base_type::operator=(rhs);
-            m_generator = false;
-            this->open();
+            m_generator = rhs.m_generator;
+            if (!m_generator)
+            {
+                this->open();
+            }
         }
         return *this;
     }
