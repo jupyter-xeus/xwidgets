@@ -304,6 +304,36 @@ namespace xw
             CHECK_THROWS_AS(slider3.value = 60.0, std::runtime_error);
         }
 
+        TEST_CASE("slider_copy_generator")
+        {
+            auto gen = slider<double>::initialize();
+            gen.max = 50.0;
+
+            // Copy construction of a generator yields a generator
+            auto gen_copy = gen;
+            gen_copy.max = 10.0;
+            gen_copy.description = "copied generator";
+            gen_copy.finalize();
+            CHECK_EQ(10.0, gen_copy.max());
+            CHECK_EQ("copied generator", gen_copy.description());
+            CHECK_EQ(50.0, gen.max());
+
+            // Copy assignment from a generator yields a generator
+            slider<double> assigned;
+            assigned = gen;
+            assigned.min = -5.0;
+            assigned.finalize();
+            CHECK_EQ(-5.0, assigned.min());
+            CHECK_EQ(50.0, assigned.max());
+
+            // Copy assignment from a finalized widget to a generator
+            auto gen2 = slider<double>::initialize();
+            gen2 = gen_copy;
+            CHECK_EQ(10.0, gen2.max());
+            gen2.finalize();
+            CHECK_EQ(10.0, gen2.max());
+        }
+
         TEST_CASE("slider_change_val_print")
         {
             slider<double> slider2;
