@@ -41,7 +41,7 @@ namespace xw
     }
 
     xcommon::xcommon(const xcommon& other)
-        : observed_type()
+        : observed_type(other)
         , m_moved_from(false)
         , m_hold(nullptr)
         , m_comm(other.m_comm)
@@ -50,7 +50,7 @@ namespace xw
     }
 
     xcommon::xcommon(xcommon&& other)
-        : observed_type()
+        : observed_type(std::move(other))
         , m_moved_from(false)
         , m_hold(nullptr)
         , m_comm(std::move(other.m_comm))
@@ -61,20 +61,28 @@ namespace xw
 
     xcommon& xcommon::operator=(const xcommon& other)
     {
-        m_moved_from = false;
-        m_hold = nullptr;
-        m_comm = other.m_comm;
-        m_buffer_paths = other.m_buffer_paths;
+        if (this != &other)
+        {
+            observed_type::operator=(other);
+            m_moved_from = false;
+            m_hold = nullptr;
+            m_comm = other.m_comm;
+            m_buffer_paths = other.m_buffer_paths;
+        }
         return *this;
     }
 
     xcommon& xcommon::operator=(xcommon&& other)
     {
-        other.m_moved_from = true;
-        m_moved_from = false;
-        m_hold = nullptr;
-        m_comm = std::move(other.m_comm);
-        m_buffer_paths = std::move(other.m_buffer_paths);
+        if (this != &other)
+        {
+            observed_type::operator=(std::move(other));
+            other.m_moved_from = true;
+            m_moved_from = false;
+            m_hold = nullptr;
+            m_comm = std::move(other.m_comm);
+            m_buffer_paths = std::move(other.m_buffer_paths);
+        }
         return *this;
     }
 
